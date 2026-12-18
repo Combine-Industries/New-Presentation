@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAFCA Control Room · SwiftCart</title>
+<meta name="description" content="Operations console for SwiftCart managers and engineers: live orders, courier map, alerts R1-R4, stock, event pipeline and audit. Runs on simulated data.">
+<style>
+:root{--bg:#f4f7ff;--ink:#14213d;--mute:#4b5a7a;--line:#dbe3f5;--acc:#4f46e5;--lime:#16a34a;--teal:#0891b2;--amber:#d97706;--coral:#e11d48}
+*{box-sizing:border-box;margin:0}
+body{font:14px/1.45 Inter,"Segoe UI",system-ui,sans-serif;background:radial-gradient(circle at 95% 0,#dfe6ff,transparent 40%),radial-gradient(circle at 0 100%,#d3f4ea,transparent 35%),var(--bg);color:var(--ink);min-height:100vh}
+button,select,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 20px;background:#fffd;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+.logo i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--acc),var(--teal));color:#fff;display:grid;place-items:center;font-style:normal}
+.sim{background:#fef3c7;color:#92400e;border-radius:99px;padding:3px 10px;font-weight:700;font-size:12px}
+.sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600}
+.btn:hover{border-color:var(--acc)}.btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}.btn.lock{opacity:.5}.btn.sm{padding:3px 9px;font-size:13px}
+.btn:focus-visible,select:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+select,input{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff}
+main{padding:16px 20px 60px;max-width:1500px;margin:auto}
+.kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 6px 20px #4f46e50f}
+.kp b{display:block;font-size:26px;font-weight:800;line-height:1.2}.kp span,.mu{color:var(--mute);font-size:12.5px}
+.tabs{display:flex;gap:6px;margin:16px 0 12px;flex-wrap:wrap}
+.g{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:14px}.g>div{display:grid;gap:14px;align-content:start}
+@media(max-width:980px){.g{grid-template-columns:1fr}}
+h3{font-size:15px;margin-bottom:8px}
+.fb{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}.fb input{flex:1;min-width:140px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:7px 8px;border-bottom:1px solid #eef1fb;white-space:nowrap}
+tr[data-a]{cursor:pointer}tr[data-a]:hover td{background:#f4f7ff}
+.p{display:inline-block;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:700;background:#eef1ff;color:var(--acc)}
+.s-delivered,.ok{background:#dcfce7;color:#166534}.s-in_transit,.s-picked_up{background:#cffafe;color:#155e75}
+.s-failed_attempt,.s-expired,.bad{background:#ffe4e6;color:#9f1239}.warn{background:#fef3c7;color:#92400e}
+.al{border:1px solid var(--line);border-left:4px solid var(--amber);padding:8px 10px;margin-bottom:8px;border-radius:4px 10px 10px 4px}
+.al.high{border-left-color:var(--coral)}.al.low{border-left-color:var(--teal)}.al small{display:block;color:var(--mute)}.al .fb{margin:6px 0 0}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(450px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-10px 0 30px #14213d22;padding:18px;overflow:auto;z-index:8;transform:translateX(105%);transition:transform .25s}
+#drawer.show{transform:none}
+.tl{padding:6px 0 0 6px}.tl li{list-style:none;padding:5px 0 5px 14px;border-left:2px solid var(--line);position:relative;font-size:13px}
+.tl li:before{content:"";position:absolute;left:-6px;top:11px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.tl li.late:before{background:var(--amber)}.tl li.conflict:before{background:var(--coral)}
+.cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}.cnt b{display:block;font-size:22px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:980px){.two{grid-template-columns:1fr}}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;z-index:9;display:none;max-width:92vw}
+svg text{font-family:inherit}
+@media(prefers-reduced-motion:reduce){#drawer{transition:none}}
+</style></head><body>
+<header>
+<div class="logo"><i>K</i>KAFCA Control Room</div><span class="sim" id="mode">Simulated data</span><span class="sp"></span>
+<span class="mu" id="clk"></span><span id="ctl"></span>
+<label class="mu">Signed in as <select id="role">
+<option value="manager">Logistics manager</option><option value="dispatcher">Dispatcher</option><option value="warehouse">Warehouse operator</option><option value="service">Customer service</option><option value="admin">System administrator</option></select></label>
+</header>
+<main><div class="kp" id="kp"></div><nav class="tabs" id="tabs"></nav><div id="v"></div></main>
+<aside id="drawer" aria-label="Order details"></aside><div id="toast" role="status" aria-live="polite"></div>
+<noscript>This console needs JavaScript.</noscript>
+<script>
+const $=s=>document.querySelector(s),rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const T=(t,l=8)=>new Date(Date.UTC(2026,11,18,8,0,Math.round(t))).toISOString().substr(11,l);
+const dist=(a,b,c,d)=>Math.hypot(a-c,b-d);
+/* ---- KAFCA rules from the report: state machine (6.3), roles (3.4), topics (6.2) ---- */
+const LEG={created:['paid','expired','cancelled'],paid:['confirmed'],confirmed:['packed'],packed:['assigned'],assigned:['picked_up'],picked_up:['in_transit'],in_transit:['delivered','failed_attempt'],failed_attempt:['assigned']};
+const TO={'order.created':'created','order.paid':'paid','payment.cash_on_delivery':'paid','order.confirmed':'confirmed','order.packed':'packed','courier.assigned':'assigned','order.picked_up':'picked_up','order.in_transit':'in_transit','order.delivered':'delivered','delivery.failed_attempt':'failed_attempt','order.expired':'expired'};
+const INV={};for(const k in TO)INV[TO[k]]=INV[TO[k]]||k;
+const topic=t=>/^courier\.pos/.test(t)?'courier.location':/^stock/.test(t)?'inventory.events':/^restock/.test(t)?'supplier.events':/created|confirmed|expired/.test(t)?'orders.events':/paid|cash/.test(t)?'payments.results':'delivery.status';
+const RL={manager:{tabs:'ops stock pipe',map:1,al:1,res:1,ap:1,cfg:1},dispatcher:{tabs:'ops',map:1,al:1,res:1},warehouse:{tabs:'stock',cnt:1,al:1},service:{tabs:'ops'},admin:{tabs:'pipe',cfg:1}};
+const TABS=[['ops','Operations'],['stock','Stock'],['pipe','Pipeline and audit']];
+const Z=[['Centre',300,190],['Sidi Mabrouk',380,105],['Zouaghi',200,75],['Boussouf',240,325],['Ali Mendjeli',505,285],['El Khroub',520,115]],WH=[90,220];
+const pt=p=>p.avg*p.lead+p.safety;
+const S={t:0,e:0,k:0,ai:0,rk:0,run:1,sp:1,role:'manager',tab:'ops',sel:null,fl:'all',q:'',O:{},seen:new Set(),raw:[],fresh:[],lat:[],A:[],sup:{},dead:[],aud:[],rs:[],rp:{},topics:{},c:{dup:0,late:0,conf:0,dl:0,tot:0},cfg:{r1:5,r4:15,stuck:4},done:0,ontime:0,lag:0,lt:0,lts:performance.now(),rate:0,va:null};
+S.pr=[['Wireless earbuds',12,5,20,88],['USB-C cable',20,3,15,82],['Phone case',15,4,15,76],['Power bank',8,6,18,70],['Watch strap',6,5,10,48],['Laptop sleeve',5,7,12,52]].map((p,i)=>({sku:'SKU-'+(100+i),name:p[0],avg:p[1],lead:p[2],safety:p[3],on:p[4],res:0,mm:null}));
+S.cr=['Karim','Samir','Yacine','Nadia','Amine','Lydia','Walid','Sara'].map((n,i)=>({id:'C'+(i+1),n,x:WH[0],y:WH[1],px:WH[0],py:WH[1],o:null,last:0,z:0,mute:0,mu:0,tf:1,idle:0,iu:0}));
+/* ---- event pipeline: envelope -> validate -> dedupe -> state machine ---- */
+function emit(type,key,data={},ov){const o=S.O[key],q=o?++o.sq:++S.e;
+ const ev={id:'ev-'+(++S.e).toString(36)+rnd(1e4).toString(36),type,v:1,occ:S.t,rec:S.t+rnd(3),key,seq:q,data,t0:performance.now(),...ov};ingest(ev);return ev}
+function ingest(ev){
+ const okT=TO[ev.type]||/^(courier\.position|stock\.counted|restock\.)/.test(ev.type);
+ if(!(ev.v===1&&ev.id&&ev.key&&okT)){S.dead.unshift({t:S.t,ev:ev.type||'?',reason:ev.id&&ev.key?'unknown type or version':'missing field'});S.c.dl++;S.topics['events.dead-letter']=(S.topics['events.dead-letter']||0)+1;return 400}
+ if(S.seen.has(ev.id)){S.c.dup++;return 200}
+ S.seen.add(ev.id);S.c.tot++;const tp=topic(ev.type);S.topics[tp]=(S.topics[tp]||0)+1;S.fresh.push(ev);
+ if(ev.type==='courier.position'){const c=S.cr.find(x=>x.id===ev.key);if(c){c.px=ev.data.x;c.py=ev.data.y;c.last=ev.occ;c.z=ev.data.speed===0?(c.z||ev.occ):0}return 202}
+ S.raw.push(ev);const o=S.O[ev.key],to=TO[ev.type];if(!o||!to)return 202;
+ let f='';
+ if(o.st&&!(LEG[o.st]||[]).includes(to)){f='conflict';S.c.conf++}
+ else if(o.st&&ev.seq<=o.seq){f='late';S.c.late++}
+ else{o.st=to;o.seq=ev.seq;o.since=ev.occ}
+ o.tl.push({type:ev.type,to,occ:ev.occ,rec:ev.rec,seq:ev.seq,f});return 202}
+const fold=id=>{let st=null,sq=0;S.raw.filter(e=>e.key===id&&TO[e.type]).forEach(e=>{const to=TO[e.type];if(st&&!(LEG[st]||[]).includes(to))return;if(st&&e.seq<=sq)return;st=to;sq=e.seq});return st};
+/* ---- alerts (rules R1-R4, stuck order) ---- */
+function open(key,rule,sev,owner,title,action,ent){if(S.sup[key]>S.t||S.A.some(a=>a.key===key&&!a.cl))return 0;
+ const a={id:++S.ai,key,rule,sev,owner,title,action,ent,op:S.t,cl:0};S.A.push(a);return a}
+function close(key,by='condition ended'){S.A.filter(a=>a.key===key&&!a.cl).forEach(a=>{a.cl=S.t;a.by=by})}
+const near=(x,y)=>dist(x,y,...WH)<25?'Warehouse':Z.map(z=>[dist(x,y,z[1],z[2]),z[0]]).sort((a,b)=>a[0]-b[0])[0][1];
+const eta=(o,c)=>S.t+dist(c.x,c.y,o.dx,o.dy)/(7*c.tf)*10;
+function rules(){const C=S.cfg;
+ S.cr.forEach(c=>{const o=c.o&&S.O[c.o],mv=o&&(o.st==='in_transit'||o.st==='picked_up');
+  const k='R1:'+c.id;
+  if(mv&&S.t-c.last>=C.r1*60){const a=open(k,'R1','high','Dispatcher','Courier '+c.n+' silent for '+C.r1+'+ min · last seen near '+near(c.px,c.py)+' · '+o.id,'Call the courier. If several couriers are silent, check for a network outage.',o.id);if(a)S.lag=Math.max(S.lag,S.t-c.last-C.r1*60)}else close(k);
+  const k4='R4:'+c.id;
+  if(mv&&c.z&&S.t-c.z>=C.r4*60&&dist(c.px,c.py,...WH)>24&&dist(c.px,c.py,o.dx,o.dy)>14)open(k4,'R4','low','Dispatcher','Courier '+c.n+' not moving for '+C.r4+'+ min near '+near(c.px,c.py),'Call the courier; add a zone if this stop is legitimate.',o.id);else close(k4)});
+ for(const o of Object.values(S.O)){
+  const c=S.cr.find(x=>x.o===o.id),k='R3:'+o.id;
+  if(o.st==='in_transit'&&c){o.late2=eta(o,c)>o.prom?o.late2+1:0;
+   if(o.late2>=2)open(k,'R3',o.prom-S.t<300?'high':'medium','Manager / dispatcher','Order '+o.id+' will arrive after the promised '+T(o.prom,5),'Warn the buyer (tracking page shows the new range) or re-route.',o.id);else close(k)}else close(k);
+  const ks='ST:'+o.id,lim=S.cfg.stuck*60;
+  if(['confirmed','packed','picked_up'].includes(o.st)&&S.t-o.since>lim)open(ks,'Stuck','medium','Dispatcher','Order '+o.id+' stuck in "'+o.st+'" for '+Math.round((S.t-o.since)/60)+' min','Check for a free courier or a blocked packing step.',o.id);else close(ks)}}
+/* ---- simulator (replace by the real Ingestion API / WebSocket in the pilot) ---- */
+function spawn(){if(Math.random()>.09)return;const p=pick(S.pr);if(p.on-p.res<=0)return;
+ const id='SC-'+String(4822+(S.k++)).padStart(6,'0'),z=pick(Z);
+ S.O[id]={id,sku:p.sku,item:p.name,zone:z[0],dx:z[1]+rnd(60)-30,dy:z[2]+rnd(50)-25,st:null,sq:0,seq:0,tl:[],since:S.t,next:S.t+10,prom:S.t+1800,tok:Math.random().toString(36).slice(2,10),late2:0,cod:Math.random()<.2,amt:(2+rnd(9))*1000,cr:null};
+ p.res++;emit('order.created',id,{amount_dzd:S.O[id].amt})}
+function advance(o){if(S.t<o.next||!o.st)return;const d={amount_dzd:o.amt},c=S.cr.find(x=>x.o===o.id);
+ if(o.st==='created'){emit(o.cod?'payment.cash_on_delivery':'order.paid',o.id,{...d,method:o.cod?'COD':'EDAHABIA'});o.next=S.t+10}
+ else if(o.st==='paid'){emit('order.confirmed',o.id);o.next=S.t+10*(1+rnd(3))}
+ else if(o.st==='confirmed'){const p=S.pr.find(x=>x.sku===o.sku);p.on--;p.res--;emit('order.packed',o.id);o.next=S.t+10}
+ else if(o.st==='packed'){const f=S.cr.filter(x=>!x.o&&!x.mute).sort((a,b)=>dist(a.x,a.y,...WH)-dist(b.x,b.y,...WH))[0];if(f){f.o=o.id;o.cr=f.id;emit('courier.assigned',o.id,{courier_id:f.id})}o.next=S.t+10}
+ else if(o.st==='assigned'&&c&&dist(c.x,c.y,...WH)<20){emit('order.picked_up',o.id);o.next=S.t+10}
+ else if(o.st==='picked_up'){emit('order.in_transit',o.id);o.next=S.t+10}}
+function moveC(c){const o=c.o&&S.O[c.o];let v=0;
+ if(c.mute&&S.t-c.mu>=(S.cfg.r1+2)*60){c.mute=0;emit('courier.position',c.id,{x:c.x,y:c.y,speed:0,queued:1},{occ:c.mu})}
+ if(c.idle&&S.t>=c.iu)c.idle=0;
+ if(o&&o.st==='in_transit'){v=c.idle?0:7*c.tf;const d=dist(c.x,c.y,o.dx,o.dy);
+  if(v&&d<=Math.max(v,2)){c.x=o.dx;c.y=o.dy;v=0;if(!c.mute){emit('order.delivered',o.id,{otp:'ok',cash:o.cod?o.amt:0});S.done++;if(S.t<=o.prom)S.ontime++;c.o=null}}
+  else if(v){c.x+=(o.dx-c.x)/d*v;c.y+=(o.dy-c.y)/d*v}}
+ else if(!o||o.st==='delivered'){const d=dist(c.x,c.y,...WH);if(d>2){v=12;c.x+=(WH[0]-c.x)/d*Math.min(v,d);c.y+=(WH[1]-c.y)/d*Math.min(v,d)}else v=0}
+ else if(o.st==='assigned'){const d=dist(c.x,c.y,...WH);if(d>2){v=12;c.x+=(WH[0]-c.x)/d*Math.min(v,d);c.y+=(WH[1]-c.y)/d*Math.min(v,d)}}
+ if(!c.mute)emit('courier.position',c.id,{x:c.x,y:c.y,speed:Math.round(v)})}
+function stockStep(){S.pr.forEach(p=>{
+ if(p.on-p.res<=pt(p)&&!S.rs.some(r=>r.sku===p.sku&&r.st!=='received'&&r.st!=='rejected')){S.rs.push({id:'RS-'+(++S.rk),sku:p.sku,name:p.name,qty:Math.max(p.avg*p.lead*2,40),st:'proposed',t:S.t});emit('restock.proposed',p.sku)}});
+ S.rs.forEach(r=>{if(r.st==='approved'&&S.t>=r.next){r.st='confirmed';r.next=S.t+300;emit('restock.confirmed',r.sku)}
+  else if(r.st==='confirmed'&&S.t>=r.next){r.st='received';S.pr.find(p=>p.sku===r.sku).on+=r.qty;emit('restock.received',r.sku)}})}
+function step(){S.t+=10;spawn();Object.values(S.O).forEach(advance);S.cr.forEach(moveC);
+ if(S.tfu&&S.t>S.tfu){S.cr.forEach(c=>c.tf=1);S.tfu=0}rules();stockStep()}
+/* ---- helpers ---- */
+const can=k=>RL[S.role][k],aud=(a,d)=>{S.aud.unshift({t:S.t,r:S.role,a,d});S.aud.length=Math.min(S.aud.length,40)};
+function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3200)}
+function deny(w){aud('denied',w);toast('Not allowed for this role: '+w+'. The attempt is logged.');}
+const act_=()=>Object.values(S.O).filter(o=>!['delivered','expired','cancelled'].includes(o.st));
+const pill=s=>`<span class="p s-${s}">${(s||'new').replace('_',' ')}</span>`;
+const rng=(o,c)=>{const r=eta(o,c)-S.t;return T(S.t+r*.9,5)+'–'+T(S.t+r*1.2,5)};
+/* ---- scenarios A-E from the report ---- */
+function scen(k){const O=Object.values(S.O),mv=S.cr.filter(c=>c.o&&S.O[c.o].st==='in_transit');
+ if(k==='A'){const c=mv.find(c=>!c.mute&&dist(c.x,c.y,S.O[c.o].dx,S.O[c.o].dy)>300);if(!c)return toast('No courier is early enough in a trip yet. Try again in a few seconds.');c.mute=1;c.mu=S.t;toast('Courier '+c.n+' stops sending GPS. R1 fires after '+S.cfg.r1+' simulated minutes.')}
+ if(k==='B'){S.cr.forEach(c=>c.tf=.3);S.tfu=S.t+900;toast('Traffic worsens for 15 simulated minutes. R3 fires when two estimates run late.')}
+ if(k==='C'){const o=O.filter(o=>['confirmed','packed','assigned','picked_up','in_transit'].includes(o.st)).pop();if(!o)return toast('Wait for an order to be in progress.');
+  const last=[...S.raw].reverse().find(e=>e.key===o.id);ingest({...last});
+  emit(INV[LEG[o.st][0]],o.id,{},{seq:0});emit('order.created',o.id);ingest({id:'bad-'+(++S.e),type:'order.shipped',v:1,key:o.id});
+  toast('Sent for '+o.id+': 1 duplicate, 1 late, 1 illegal transition, 1 malformed event.')}
+ if(k==='D'){const p=S.pr.find(p=>p.on>10&&p.mm===null);if(!p)return;const n=p.on-6;p.mm=n;emit('stock.counted',p.sku,{expected:p.on,counted:n});
+  open('R2:'+p.sku,'R2','medium','Warehouse operator',p.name+': counted '+n+', expected '+p.on+' ('+(p.on-n)+' missing)','Recount, then record a correction with a reason. The figure is never overwritten silently.',p.sku)}
+ if(k==='E'){const c=mv.find(c=>!c.idle&&dist(c.x,c.y,...WH)>80&&dist(c.x,c.y,S.O[c.o].dx,S.O[c.o].dy)>80);if(!c)return toast('No courier is mid-route yet. Try again shortly.');c.idle=1;c.iu=S.t+(S.cfg.r4+3)*60;toast('Courier '+c.n+' stops moving. R4 fires after '+S.cfg.r4+' simulated minutes.')}
+ draw()}
+const sb=(l)=>l.map(([k,t])=>`<button class="btn sm" data-a="sc:${k}">${t}</button>`).join(' ');
+/* ---- rendering ---- */
+function view(){const r=RL[S.role],v=$('#v');
+ $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="btn ${S.tab===k?'on':''} ${r.tabs.includes(k)?'':'lock'}" data-a="tab:${k}" ${r.tabs.includes(k)?'':'title="Not available for this role"'}>${l}</button>`).join('');
+ if(S.tab==='ops')v.innerHTML=`<div class="${r.al?'g':''}"><div>${r.map?'<div class="c" id="map"></div>':''}<div class="c"><div class="fb"><select id="fl" aria-label="Filter"><option value="all">All orders</option><option value="active">Active</option><option value="delivered">Delivered</option><option value="alert">With open alerts</option></select><input id="q" placeholder="Search order, item or zone" aria-label="Search"></div><div class="tw" id="ord"></div></div></div>
+ ${r.al?`<div><div class="c"><h3>Alert queue</h3><div id="al"></div></div><div class="c"><h3>Try a scenario</h3><p class="mu" style="margin-bottom:8px">Each button injects a situation from the report so you can watch the rules react.</p>${sb([['A','Courier goes silent'],['B','Traffic jam'],['C','Duplicate and conflicting events'],['E','Courier stops moving']])}</div></div>`:''}</div>`;
+ if(S.tab==='stock')v.innerHTML=`<div class="c"><h3>Stock</h3><div class="tw" id="stk"></div><p class="mu" style="margin-top:8px">Reorder point = average daily sales × supplier lead time + safety stock. Counts never overwrite the system figure; a correction needs a name and a reason.</p></div><div class="two" style="margin-top:14px"><div class="c"><h3>Restock proposals</h3><div id="rs"></div></div><div class="c"><h3>Try a scenario</h3><p class="mu" style="margin-bottom:8px">A physical count finds 6 fewer units than the system expects (rule R2).</p>${sb([['D','Simulate a count mismatch']])}<div id="sal" style="margin-top:10px"></div></div></div>`;
+ if(S.tab==='pipe')v.innerHTML=`<div class="c"><h3>Pipeline health</h3><div class="cnt" id="cnt"></div></div><div class="two" style="margin-top:14px"><div class="c"><h3>Kafka topics</h3><div id="top"></div></div><div class="c"><h3>Targets from the report</h3><div id="tg"></div><div style="margin-top:10px">${sb([['C','Send test events (duplicate, late, conflict, malformed)']])}</div></div></div>
+ <div class="two" style="margin-top:14px"><div class="c"><h3>Alert thresholds</h3><p class="mu" style="margin-bottom:8px">Owned by the logistics manager. Changes apply at once and are audited.</p>${[['r1','R1 courier silent (min)'],['r4','R4 idle courier (min)'],['stuck','Stuck order (min)']].map(([k,l])=>`<label style="display:flex;justify-content:space-between;gap:10px;margin-bottom:6px">${l}<input type="number" min="1" max="60" value="${S.cfg[k]}" data-cfg="${k}" ${can('cfg')?'':'disabled'} style="width:80px"></label>`).join('')}</div><div class="c"><h3>Dead-letter and audit log</h3><div id="aud"></div></div></div>`;
+ const f=$('#fl'),q=$('#q');if(f){f.value=S.fl;f.onchange=()=>{S.fl=f.value;draw()}}if(q){q.value=S.q;q.oninput=()=>{S.q=q.value.toLowerCase();draw()}}
+ draw()}
+function mapH(){const hot={};S.A.filter(a=>!a.cl).forEach(a=>hot[a.ent]=(hot[a.ent]||'')+a.rule);
+ let s=`<h3>Live map <span class="mu" style="font-weight:400">· schematic, not to scale · dots show last known courier positions</span></h3><svg viewBox="0 0 600 400" width="100%" role="img" aria-label="Courier positions"><rect width="600" height="400" rx="12" fill="#eef3ff"/>`;
+ [70,150,230,310,380].forEach(y=>s+=`<path d="M0 ${y}H600" stroke="#dbe3f5" stroke-width="5"/>`);[60,170,290,410,540].forEach(x=>s+=`<path d="M${x} 0V400" stroke="#dbe3f5" stroke-width="5"/>`);
+ Z.forEach(z=>s+=`<circle cx="${z[1]}" cy="${z[2]}" r="46" fill="#e0e7ff" opacity=".6"/><text x="${z[1]}" y="${z[2]-34}" text-anchor="middle" font-size="11" fill="#4b5a7a">${z[0]}</text>`);
+ s+=`<rect x="${WH[0]-10}" y="${WH[1]-10}" width="20" height="20" rx="5" fill="#4f46e5"/><text x="${WH[0]}" y="${WH[1]+26}" text-anchor="middle" font-size="11" font-weight="700" fill="#14213d">Warehouse</text>`;
+ const A=act_();
+ S.cr.forEach(c=>{const o=c.o&&S.O[c.o];if(o&&o.st==='in_transit')s+=`<path d="M${c.px} ${c.py}L${o.dx} ${o.dy}" stroke="#4f46e5" stroke-width="1.5" stroke-dasharray="4 4" opacity=".5"/>`});
+ A.forEach(o=>{if(o.st==='in_transit'||o.st==='picked_up'||o.st==='assigned')s+=`<rect x="${o.dx-4}" y="${o.dy-4}" width="8" height="8" fill="#fff" stroke="${hot[o.id]?'#e11d48':'#14213d'}" stroke-width="1.5"><title>${o.id} · ${o.item}</title></rect>`});
+ S.cr.forEach(c=>{const h=c.o&&hot[c.o]||'',col=/R1/.test(h)?'#e11d48':h?'#d97706':c.o?'#0891b2':'#9aa8c7';
+  s+=`<g data-a="${c.o?'order:'+c.o:'x:0'}" tabindex="${c.o?0:-1}" style="cursor:${c.o?'pointer':'default'}"><circle cx="${c.px}" cy="${c.py}" r="9" fill="${col}" stroke="#fff" stroke-width="2"/><text x="${c.px}" y="${c.py+3.5}" text-anchor="middle" font-size="9" font-weight="700" fill="#fff">${c.id.slice(1)}</text><title>${c.n} · ${c.o||'free'} · last seen ${T(c.last,8)}</title></g>`});
+ return s+`</svg><p class="mu" style="margin-top:6px">Teal: delivering · Red: silent (R1) · Amber: delay or idle · Grey: free at warehouse</p>`}
+function ordH(){let L=Object.values(S.O).reverse();
+ if(S.fl==='active')L=L.filter(o=>act_().includes(o));if(S.fl==='delivered')L=L.filter(o=>o.st==='delivered');
+ if(S.fl==='alert')L=L.filter(o=>S.A.some(a=>!a.cl&&a.ent===o.id));
+ if(S.q)L=L.filter(o=>(o.id+o.item+o.zone).toLowerCase().includes(S.q));
+ if(!L.length)return'<p class="mu">No orders match yet. New simulated orders arrive every few seconds.</p>';
+ return`<table><tr><th>Order</th><th>Item</th><th>Zone</th><th>Status</th><th>Courier</th><th>Estimated arrival</th><th>Promised</th></tr>${L.slice(0,14).map(o=>{const c=S.cr.find(x=>x.o===o.id),al=S.A.some(a=>!a.cl&&a.ent===o.id);
+ return`<tr data-a="order:${o.id}" tabindex="0"><td><b>${o.id}</b> ${al?'<span class="p bad">alert</span>':''}</td><td>${o.item}</td><td>${o.zone}</td><td>${pill(o.st)}</td><td>${c?c.n:'–'}</td><td>${o.st==='in_transit'&&c?rng(o,c):o.st==='delivered'?'delivered':'–'}</td><td>${T(o.prom,5)}</td></tr>`}).join('')}</table>`}
+function alH(list){const op=list.filter(a=>!a.cl).sort((a,b)=>({high:0,medium:1,low:2}[a.sev]-{high:0,medium:1,low:2}[b.sev])||b.op-a.op);
+ const cl=list.filter(a=>a.cl).sort((a,b)=>b.cl-a.cl).slice(0,3);
+ return(op.length?op.map(a=>`<div class="al ${a.sev}"><b>${a.rule} · ${a.sev}</b> <span class="mu">opened ${T(a.op,5)} · owner: ${a.owner}</span><div>${a.title}</div><small>Next: ${a.action}</small><div class="fb">${/^SC/.test(a.ent)?`<button class="btn sm" data-a="order:${a.ent}">Open order</button>`:''}<button class="btn sm" data-a="res:${a.id}">Resolve</button></div></div>`).join(''):'<p class="mu">No open alerts. Use a scenario to see the rules react.</p>')
+ +(cl.length?`<p class="mu" style="margin-top:8px">Recently closed: ${cl.map(a=>a.rule+' ('+a.by+')').join(', ')}</p>`:'')}
+function stkH(){return`<table><tr><th>SKU</th><th>Product</th><th>On hand</th><th>Reserved</th><th>Available</th><th>Reorder at</th><th>Status</th><th>Physical count</th></tr>${S.pr.map(p=>{const a=p.on-p.res,low=a<=pt(p);
+ return`<tr><td>${p.sku}</td><td>${p.name}</td><td>${p.on}</td><td>${p.res}</td><td><b>${a}</b></td><td>${pt(p)}</td><td><span class="p ${low?'warn':'ok'}">${low?'low':'ok'}</span></td><td>${p.mm!==null?`<span class="p bad">counted ${p.mm}</span> <input id="r-${p.sku}" placeholder="Reason" style="width:120px"> <button class="btn sm ${can('cnt')?'':'lock'}" data-a="corr:${p.sku}">Record correction</button>`:`<input id="n-${p.sku}" type="number" min="0" placeholder="Qty" style="width:70px"> <button class="btn sm ${can('cnt')?'':'lock'}" data-a="cnt:${p.sku}">Count</button>`}</td></tr>`}).join('')}</table>`}
+function rsH(){return S.rs.length?`<table><tr><th>Request</th><th>Product</th><th>Quantity</th><th>Status</th><th></th></tr>${S.rs.slice().reverse().slice(0,8).map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.qty}</td><td><span class="p ${r.st==='proposed'?'warn':r.st==='rejected'?'bad':'ok'}">${r.st}</span></td><td>${r.st==='proposed'?`<button class="btn sm ${can('ap')?'':'lock'}" data-a="ap:${r.id}">Approve</button> <button class="btn sm ${can('ap')?'':'lock'}" data-a="rj:${r.id}">Reject</button>`:`<button class="btn sm lock" data-a="ap:${r.id}" title="Already decided">Approve</button>`}</td></tr>`).join('')}</table><p class="mu" style="margin-top:6px">Only the logistics manager can approve. Nothing is sent to a supplier without approval.</p>`:'<p class="mu">No proposals yet. KAFCA proposes a restock when available stock reaches the reorder point.</p>'}
+function pipeH(){const n=S.c,l=[...S.lat].sort((a,b)=>a-b),p95=l.length?l[Math.floor(l.length*.95)]:0;
+ $('#cnt').innerHTML=[['Events accepted',n.tot],['Duplicates ignored',n.dup],['Marked late',n.late],['Conflicts kept',n.conf],['Dead-letter',n.dl],['Events per second',S.rate.toFixed(1)]].map(([l,v])=>`<div><b>${v}</b><span class="mu">${l}</span></div>`).join('');
+ const K=[['orders.events','order_id'],['payments.results','order_id'],['inventory.events','product_id'],['courier.location','courier_id'],['delivery.status','order_id'],['supplier.events','product_id'],['events.dead-letter','event_id']];
+ $('#top').innerHTML=`<table><tr><th>Topic</th><th>Key</th><th>Events</th></tr>${K.map(k=>`<tr><td>${k[0]}</td><td>${k[1]}</td><td>${S.topics[k[0]]||0}</td></tr>`).join('')}</table>`;
+ $('#tg').innerHTML=`<table><tr><td>O1 event to screen, 95th percentile</td><td><span class="p ${p95<5000?'ok':'bad'}">${Math.round(p95)} ms</span> <span class="mu">target under 5 s</span></td></tr><tr><td>O2 delay before an alert after threshold</td><td><span class="p ${S.lag<=60?'ok':'bad'}">${S.lag} s</span> <span class="mu">target 60 s</span></td></tr><tr><td>O3 replay matches live state</td><td>${S.va===null?`<button class="btn sm" data-a="va:0">Verify all orders</button>`:`<span class="p ${S.va?'bad':'ok'}">${S.va} mismatches</span> <button class="btn sm" data-a="va:0">Run again</button>`}</td></tr></table><p class="mu" style="margin-top:6px">Measured inside this browser on simulated data. They are not results from the real platform.</p>`;
+ $('#aud').innerHTML=(S.dead.length?`<p><b>Dead-letter</b></p>`+S.dead.slice(0,4).map(d=>`<div class="mu">${T(d.t)} · ${d.ev} · ${d.reason}</div>`).join(''):'<p class="mu">Dead-letter is empty.</p>')+`<p style="margin-top:8px"><b>Audit</b></p>`+(S.aud.length?S.aud.slice(0,8).map(a=>`<div class="mu">${T(a.t)} · ${a.r} · ${a.a} · ${a.d}</div>`).join(''):'<p class="mu">No sensitive actions yet.</p>')}
+function drawerH(){const o=S.sel&&S.O[S.sel],d=$('#drawer');if(!o){d.classList.remove('show');return}
+ const c=S.cr.find(x=>x.id===o.cr);d.classList.add('show');
+ d.innerHTML=`<div class="fb" style="justify-content:space-between;align-items:center"><h3 style="margin:0">${o.id}</h3><button class="btn sm" data-a="x:close" aria-label="Close">Close</button></div>${pill(o.st)}
+ <p style="margin-top:8px">${o.item} · ${o.zone} · ${o.cod?'cash on delivery':'paid by card'}<br><span class="mu">Courier: ${c?c.n:'not assigned'} · promised ${T(o.prom,5)}</span></p>
+ <div class="c" style="margin:10px 0;box-shadow:none"><b>What the buyer sees</b><div class="mu">Link …/track/${o.tok} · status "${(o.st||'').replace('_',' ')}"${o.st==='in_transit'&&c?' · arrival '+rng(o,c):''}. No other order is reachable from this link.</div></div>
+ <h3>Timeline</h3><ul class="tl">${o.tl.map(e=>`<li class="${e.f}"><b>${T(e.occ)}</b> ${e.type} ${e.f?`<span class="p ${e.f==='late'?'warn':'bad'}">${e.f==='late'?'late, state kept':'illegal, not applied'}</span>`:''}<div class="mu">received +${e.rec-e.occ}s · sequence ${e.seq}</div></li>`).join('')}</ul>
+ <div style="margin-top:10px"><button class="btn sm" data-a="rp:${o.id}">Replay and verify</button> <span class="mu">${S.rp[o.id]||''}</span></div>`}
+function draw(){const now=performance.now();S.fresh.forEach(e=>S.lat.push(now-e.t0));S.fresh=[];S.lat=S.lat.slice(-300);
+ const A=act_(),op=S.A.filter(a=>!a.cl),h=op.filter(a=>a.sev==='high').length,k=(v,l,c='')=>`<div class="c"><b ${c}>${v}</b><span>${l}</span></div>`,l=[...S.lat].sort((a,b)=>a-b),p95=l.length?l[Math.floor(l.length*.95)]:0;
+ $('#kp').innerHTML=k(A.length,'Active orders')+k(S.done,'Delivered')+k(S.done?Math.round(S.ontime/S.done*100)+'%':'–','Delivered on time')+k(S.cr.filter(c=>c.o&&S.O[c.o].st==='in_transit').length+' of '+S.cr.length,'Couriers delivering')+k(op.length,h?h+' high priority':'Open alerts',op.length?`style="color:var(--${h?'coral':'amber'})"`:'')+k(Math.round(p95)+' ms','Event to screen (95th pct)')+k(S.rate.toFixed(1),'Events per second');
+ $('#clk').textContent='Simulated clock '+T(S.t);
+ $('#ctl').innerHTML=`<button class="btn sm" data-a="run:0">${S.run?'Pause':'Resume'}</button> `+[1,2,4].map(n=>`<button class="btn sm ${S.sp===n?'on':''}" data-a="sp:${n}">${n}×</button>`).join(' ');
+ const w=$('#map');if(w)w.innerHTML=mapH();const od=$('#ord');if(od)od.innerHTML=ordH();const a=$('#al');if(a)a.innerHTML=alH(S.A.filter(x=>x.rule!=='R2'));
+ const sk=$('#stk');if(sk&&!document.activeElement.closest('#stk'))sk.innerHTML=stkH();const rs=$('#rs');if(rs)rs.innerHTML=rsH();const sa=$('#sal');if(sa)sa.innerHTML=alH(S.A.filter(x=>x.rule==='R2'));
+ if($('#cnt'))pipeH();drawerH()}
+/* ---- actions ---- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const[a,v]=b.dataset.a.split(':');
+ if(a==='tab'){if(!can('tabs')||!RL[S.role].tabs.includes(v))return deny('open the '+TABS.find(t=>t[0]===v)[1]+' tab');S.tab=v;view()}
+ else if(a==='order'){S.sel=v;draw()}else if(a==='x'){S.sel=null;draw()}
+ else if(a==='run'){S.run=!S.run;draw()}else if(a==='sp'){S.sp=+v;draw()}
+ else if(a==='sc')scen(v);
+ else if(a==='res'){const x=S.A.find(z=>z.id==v),own=x.rule==='R2'?can('cnt'):can('res');if(!own)return deny('resolve '+x.rule+' alerts');x.cl=S.t;x.by='resolved by '+S.role;S.sup[x.key]=S.t+300;aud('resolve',x.rule+' '+x.ent);draw()}
+ else if(a==='ap'||a==='rj'){const r=S.rs.find(z=>z.id===v);if(!can('ap'))return deny('decide restocks');if(r.st!=='proposed')return toast('409 · already decided');
+  r.st=a==='ap'?'approved':'rejected';r.next=S.t+300;aud(a==='ap'?'approve':'reject',r.id+' '+r.name+' × '+r.qty);if(a==='ap')emit('restock.approved',r.sku);draw()}
+ else if(a==='cnt'){if(!can('cnt'))return deny('record stock counts');const p=S.pr.find(z=>z.sku===v),n=parseInt($('#n-'+v).value);if(isNaN(n))return toast('Enter the counted quantity first.');
+  if(n===p.on)return toast('Count matches the system figure.');p.mm=n;emit('stock.counted',v,{expected:p.on,counted:n});
+  open('R2:'+v,'R2','medium','Warehouse operator',p.name+': counted '+n+', expected '+p.on+' ('+Math.abs(p.on-n)+(n<p.on?' missing':' extra')+')','Recount, then record a correction with a reason.',v);draw()}
+ else if(a==='corr'){if(!can('cnt'))return deny('record stock corrections');const p=S.pr.find(z=>z.sku===v),r=$('#r-'+v).value.trim();if(!r)return toast('A correction needs a reason.');
+  aud('stock correction',p.name+': '+p.on+' to '+p.mm+' · reason: '+r);p.on=p.mm;p.mm=null;close('R2:'+v,'corrected by '+S.role);draw()}
+ else if(a==='rp'){const o=S.O[v];S.rp[v]=fold(v)===o.st?'Replay of '+S.raw.filter(e=>e.key===v).length+' events gives "'+o.st+'". Matches the live state.':'Mismatch between replay and live state.';draw()}
+ else if(a==='va'){S.va=Object.values(S.O).filter(o=>fold(o.id)!==o.st).length;draw()}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.a)e.target.click()});
+document.addEventListener('change',e=>{const k=e.target.dataset.cfg;if(!k)return;if(!can('cfg')){deny('change thresholds');e.target.value=S.cfg[k];return}
+ const n=Math.max(1,Math.min(60,+e.target.value||1));aud('threshold',k+': '+S.cfg[k]+' to '+n);S.cfg[k]=n});
+$('#role').onchange=e=>{S.role=e.target.value;const r=RL[S.role];if(!r.tabs.includes(S.tab))S.tab=r.tabs.split(' ')[0];S.sel=null;view()};
+/* ---- run ---- */
+for(let i=0;i<90;i++)step();S.fresh=[];S.lat=[];view();
+setInterval(()=>{if(!S.run)return;for(let i=0;i<S.sp;i++)step();const n=performance.now();S.rate=S.rate*.6+(S.c.tot-S.lt)/Math.max((n-S.lts)/1000,.3)*.4;S.lt=S.c.tot;S.lts=n;draw()},500);
+</script></body></html>
